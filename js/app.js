@@ -49,7 +49,7 @@ function persist(d) {
   } catch (e) { toast('Penyimpanan peramban penuh. Hapus CV yang tidak terpakai atau ganti foto.'); return false; }
 }
 let saveT = 0, syncT = 0, dirty = false;
-function saveNow() { if (!dirty) return; dirty = false; clearTimeout(saveT); if (persist(doc)) showSaved(); }
+function saveNow() { if (!dirty) return; dirty = false; clearTimeout(saveT); if (persist(doc)) showSaved(); else dirty = true; }
 function showSaved() {
   const t = new Date(), a = window.AMATU && AMATU.pending && AMATU.pending();
   $('saved').textContent = (a ? 'Menyinkronkan' : 'Tersimpan') + ' ' + String(t.getHours()).padStart(2, '0') + '.' + String(t.getMinutes()).padStart(2, '0');
