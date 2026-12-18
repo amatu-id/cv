@@ -436,6 +436,105 @@ function cekPanel() {
     h('button', {class:'btn sm', onclick() { navigator.clipboard.writeText(plain).then(() => toast('Teks disalin.')); }}, 'Salin teks')];
 }
 
+/* ---------- formula: colour the parts of every achievement line ---------- */
+let rumusTab = 'cek', rumusColor = true;
+const rumusDraft = {verb:'', task:'', tool:'', impact:'', num:''};
+const RUMUS_LISTS = [['kerja', 'Pengalaman Kerja', e => [e.posisi, e.perusahaan]], ['proyek', 'Proyek', e => [e.nama, e.peran]], ['org', 'Organisasi', e => [e.peran, e.nama]]];
+const entryName = (f, e) => f(e).filter(Boolean).join(', ') || 'Tanpa judul';
+function rumusPanel() {
+  const go = t => { rumusTab = t; showPanel('rumus'); };
+  const seg = h('div', {class:'seg'},
+    h('button', {class:rumusTab === 'cek' ? 'on' : '', onclick() { go('cek'); }}, 'Periksa poin'),
+    h('button', {class:rumusTab === 'susun' ? 'on' : '', onclick() { go('susun'); }}, 'Susun poin baru'));
+  return [h('h2', null, 'Rumus CV'),
+    h('p', {class:'lead'}, 'Poin yang kuat memuat lima unsur: kata kerja, tools, tugas, dampak, dan angka.'),
+    h('dl', {class:'rm-key'}, CV.UNSUR.map(([k, name, desc]) => [h('dt', null, h('span', {class:'rm rm-' + k}, name)), h('dd', null, desc)]).flat()),
+    seg, ...(rumusTab === 'cek' ? rumusCheck() : rumusBuild()),
+    h('p', {class:'hint', style:'margin-top:16px'}, 'Mengacu pada Harvard Resume Guide dan struktur CV Jonathan Javier.')];
+}
+function rumusCheck() {
+  const demo = CV.isEmpty(doc), src = demo ? getSample() : doc;
+  const groups = [];
+  RUMUS_LISTS.forEach(([key, , f]) => src[key].forEach(e => {
+    /* keep the raw line number, so an edit lands on exactly this line */
+    const raw = String(e.uraian || '').split(/\r?\n/), rows = raw.map((t, i) => [i, CV.lines(t)[0]]).filter(x => x[1]);
+    if (rows.length) groups.push({e, rows, name:entryName(f, e)});
+  }));
+  const color = h('label', {class:'chk'}, h('input', {type:'checkbox', checked:rumusColor, onchange(ev) { rumusColor = ev.target.checked; paintPages(); }}), 'Tampilkan warna di pratinjau');
+  if (!groups.length) return [h('p', {class:'sv-empty'}, 'Belum ada poin uraian di CV ini.'),
+    h('div', {class:'sv-top', style:'justify-content:center'}, h('button', {class:'btn sm', onclick() { showPanel('kerja'); }}, 'Isi Pengalaman Kerja'), h('button', {class:'btn sm', onclick() { rumusTab = 'susun'; showPanel('rumus'); }}, 'Susun poin baru'))];
+
+  const sum = h('div', {class:'rm-sum'});
+  const upd = () => {
+    const all = groups.flatMap(g => g.rows.map(r => CV.rumus(r[1], src)));
+    sum.innerHTML = '';
+    CV.UNSUR.forEach(([k, name]) => sum.append(h('div', null, h('b', null, all.filter(r => r.has[k]).length + '/' + all.length), h('span', {class:'rm rm-' + k}, name))));
+  };
+  upd();
+  const cards = groups.map(g => h('section', {class:'rm-g'}, h('h3', null, g.name), g.rows.map(row => {
+    const txt = h('p', {class:'rm-t'}), miss = h('p', {class:'hint'}), n = h('span', {class:'rm-n'});
+    const paint = () => { const r = CV.rumus(row[1], src); txt.innerHTML = CV.rumusHtml(r.seg); n.textContent = r.n + '/5 unsur'; miss.textContent = CV.rumusHint(r) || 'Kelima unsur lengkap.'; };
+    paint();
+    const ta = h('textarea', {rows:3, 'aria-label':'Ubah poin', hidden:true});
+    ta.value = row[1];
+    ta.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); btn.click(); } });
+    ta.addEventListener('input', () => {
+      row[1] = ta.value.replace(/\s*\n\s*/g, ' ');
+      const raw = String(g.e.uraian || '').split(/\r?\n/); raw[row[0]] = row[1]; g.e.uraian = raw.join('\n');
+      paint(); upd(); touch();
+    });
+    const btn = h('button', {class:'btn lnk sm', onclick() {
+      ta.hidden = !ta.hidden; btn.textContent = ta.hidden ? 'Ubah' : 'Selesai';
+      if (!ta.hidden) ta.focus(); else if (!row[1].trim()) showPanel('rumus');
+    }}, 'Ubah');
+    return h('div', {class:'rm-c'}, txt, h('div', {class:'f'}, ta), h('div', {class:'rm-f'}, n, miss, demo ? null : btn));
+  })));
+  return [demo ? h('p', {class:'hint', style:'margin-bottom:10px'}, 'CV Anda masih kosong, jadi yang tampil adalah contoh.') : null,
+    sum, color, h('p', {class:'hint', style:'margin:4px 0 0'}, 'Warna hanya panduan di layar. PDF dan Word tetap tanpa warna. Deteksi memakai pola kata dan bisa meleset.'), cards];
+}
+function rumusBuild() {
+  const v = rumusDraft, out = h('p', {class:'rm-t rm-out'}), key = doc.lang === 'en' ? 'en' : 'id';
+  const targets = RUMUS_LISTS.flatMap(([k, label, f]) => doc[k].map(e => ({e, label:entryName(f, e), group:label})));
+  const pick = h('select', {'aria-label':'Masukkan ke'}, targets.map((t, i) => h('option', {value:i}, t.group + ': ' + t.label)));
+  const paint = () => {
+    const r = CV.rumusCompose(v); out.innerHTML = r.text ? CV.rumusHtml(r.seg) : '';
+    if (!r.text) out.append(h('span', {class:'hint'}, 'Kalimat tersusun di sini saat kolom diisi.'));
+    add.disabled = copy.disabled = !(v.verb.trim() && v.task.trim());
+  };
+  const field = (k, label, o) => {
+    const i = h('input', {type:'text', value:v[k], placeholder:o.ph, autocomplete:'off', list:o.list});
+    i.addEventListener('input', () => { v[k] = i.value; paint(); });
+    return h('div', {class:'f' + (o.w ? ' w' + o.w : '')}, h('label', null, h('span', {class:'rm rm-' + k}, label), o.req ? h('span', {class:'req'}, ' *') : null), i);
+  };
+  const add = h('button', {class:'btn pri', onclick() {
+    const t = targets[+pick.value], text = CV.rumusCompose(v).text, old = t.e.uraian;
+    t.e.uraian = [String(old || '').replace(/\s+$/, ''), text].filter(Boolean).join('\n');
+    const keep = Object.assign({}, v);
+    Object.keys(v).forEach(k => v[k] = ''); touch(); rumusTab = 'susun'; showPanel('rumus');
+    toast('Poin masuk ke ' + t.label + '.', 'Urungkan', () => { t.e.uraian = old; Object.assign(v, keep); touch(); if (panel === 'rumus') showPanel('rumus'); });
+  }}, 'Masukkan ke CV');
+  const copy = h('button', {class:'btn', onclick() { navigator.clipboard.writeText(CV.rumusCompose(v).text).then(() => toast('Kalimat disalin.'), () => toast('Peramban menolak akses papan klip.')); }}, 'Salin');
+  paint();
+  return [grid(
+      field('verb', 'Kata kerja', {req:1, w:2, ph:key === 'en' ? 'Analyzed' : 'Menganalisis', list:'rmVerbs'}),
+      field('task', 'Tugas', {req:1, w:4, ph:key === 'en' ? 'daily sales data' : 'data penjualan harian'}),
+      field('tool', 'Tools', {ph:'Microsoft Excel'}),
+      field('impact', 'Dampak', {w:4, ph:key === 'en' ? 'increasing store efficiency' : 'meningkatkan efisiensi toko'}),
+      field('num', 'Angka', {w:2, ph:key === 'en' ? 'by 16%' : '16%'})),
+    h('datalist', {id:'rmVerbs'}, CV.VERBS[key].map(x => h('option', {value:x}))),
+    h('h3', null, 'Hasil'), out,
+    targets.length ? h('div', {class:'f', style:'margin:10px 0'}, h('label', null, 'Masukkan ke'), pick)
+      : h('p', {class:'hint', style:'margin:10px 0'}, 'Tambahkan satu pekerjaan, proyek, atau organisasi dulu agar poin bisa dimasukkan. Kalimat tetap bisa disalin.'),
+    h('div', {class:'sv-top', style:'margin:0'}, targets.length ? add : h('button', {class:'btn', onclick() { showPanel('kerja'); }}, 'Buka Pengalaman Kerja'), copy),
+    h('p', {class:'hint', style:'margin-top:8px'}, 'Tulis hanya hasil yang benar dan bisa Anda jelaskan saat wawancara.')];
+}
+/* Screen only: downloads are built from layoutR, which never carries these colours. */
+function colorPages() {
+  if (panel !== 'rumus' || !rumusColor) return;
+  const d = viewDoc(), known = new Set(RUMUS_LISTS.flatMap(([k]) => d[k].flatMap(e => CV.lines(e.uraian))));
+  document.querySelectorAll('#pages .li .tx').forEach(el => { const t = el.textContent; if (known.has(t)) el.innerHTML = CV.rumusHtml(CV.rumus(t, d).seg); });
+}
+
 /* ---------- saved CVs ---------- */
 const DEFAULT_NAME = 'CV Baru';
 const BLN_S = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
@@ -536,6 +635,7 @@ $('saveBtn').addEventListener('click', saveClick);
 
 /* ---------- navigation ---------- */
 const NAV = [
+  ['', [['rumus','Rumus CV']]],   /* narrow screens only; wide screens use the button in the top bar */
   ['FILE', [['simpanan','CV Tersimpan']]],
   ['DATA', [['pribadi','Data Pribadi'],['profil','Ringkasan'],['kerja','Pengalaman Kerja'],['didik','Pendidikan'],['skill','Keahlian'],['bahasa','Bahasa'],['sertifikat','Sertifikasi'],['latih','Pelatihan'],['proyek','Proyek'],['org','Organisasi'],['award','Penghargaan'],['publik','Publikasi'],['rujuk','Referensi'],['ekstra','Bagian Tambahan'],['lain','Informasi Tambahan']]],
   ['TAMPILAN', [['template','Template'],['atur','Pengaturan'],['susun','Susunan Bagian']]],
@@ -543,17 +643,20 @@ const NAV = [
 ];
 function renderNav() {
   const n = $('nav'); n.innerHTML = '';
-  NAV.forEach(([g, items]) => { n.append(h('h4', null, g)); items.forEach(([k, t]) => n.append(h('button', {'data-k':k, class:panel === k ? 'on' : '', onclick() { showPanel(k); }}, h('span', null, t), h('span', {class:'ct', 'data-ct':k})))); });
+  NAV.forEach(([g, items]) => { if (g) n.append(h('h4', null, g)); items.forEach(([k, t]) => n.append(h('button', {'data-k':k, class:panel === k ? 'on' : '', onclick() { showPanel(k); }}, h('span', null, t), h('span', {class:'ct', 'data-ct':k})))); });
   navCounts();
 }
 function navCounts() {
   document.querySelectorAll('[data-ct]').forEach(e => { const a = e.dataset.ct === 'simpanan' ? index.list : doc[e.dataset.ct]; e.textContent = Array.isArray(a) && a.length ? a.length : ''; });
 }
 function showPanel(k) {
+  const recolor = (panel === 'rumus') !== (k === 'rumus');
   panel = k; thumbJob++;
+  $('rumusBtn').classList.toggle('on', k === 'rumus'); $('rumusBtn').setAttribute('aria-pressed', k === 'rumus');
+  if (recolor) paintPages();
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
   const f = $('form'); f.innerHTML = '';
-  const kids = k === 'simpanan' ? savedPanel() : k === 'pribadi' ? pribadiPanel() : k === 'profil' ? profilPanel() : k === 'lain' ? lainPanel() : k === 'template' ? templatePanel() : k === 'atur' ? aturPanel() : k === 'susun' ? susunPanel() : k === 'cek' ? cekPanel() : listPanel(k);
+  const kids = k === 'simpanan' ? savedPanel() : k === 'pribadi' ? pribadiPanel() : k === 'profil' ? profilPanel() : k === 'lain' ? lainPanel() : k === 'template' ? templatePanel() : k === 'atur' ? aturPanel() : k === 'susun' ? susunPanel() : k === 'cek' ? cekPanel() : k === 'rumus' ? rumusPanel() : listPanel(k);
   f.append(...kids.flat().filter(Boolean));
   f.scrollTop = 0;
   const b = document.querySelector(`#nav button[data-k="${k}"]`);
@@ -583,6 +686,7 @@ function paintPages() {
   const fit = Math.max(.25, Math.min(1.35, avail / W)), s = zoom ? zoom : fit;
   const wrap = $('pages'); const top = box.scrollTop;
   wrap.innerHTML = layoutR.pages.map(p => `<div class="pg" style="width:${W * s}px;height:${H * s}px"><div style="transform:scale(${s})">${p}</div></div>`).join('');
+  colorPages();
   box.scrollTop = top;
 }
 function setZoom(dir) {
@@ -643,6 +747,9 @@ function docMenu() {
 }
 $('docBtn').addEventListener('click', () => $('menu').hidden ? docMenu() : closeMenu());
 $('tplBtn').addEventListener('click', () => { galTab = CV.tpl(doc.tpl).group; showPanel('template'); setView('form'); });
+/* a second click returns to the panel that was open before */
+let beforeRumus = 'pribadi';
+$('rumusBtn').addEventListener('click', () => { if (panel === 'rumus') return showPanel(beforeRumus); beforeRumus = panel; showPanel('rumus'); setView('form'); });
 $('dlPdf').addEventListener('click', dlPdf);
 $('dlMore').addEventListener('click', () => { if (!$('menu').hidden) return closeMenu(); openMenu($('dlMore'), [
   {label:'PDF', sub:'Sesuai template yang dipilih', fn:dlPdf},

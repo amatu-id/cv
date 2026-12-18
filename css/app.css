@@ -130,6 +130,30 @@ button{cursor:pointer}
 .ask-in{margin:10px 0 2px}
 .ask-in:focus{outline:2px solid var(--hi);outline-offset:-1px;border-color:transparent}
 
+/* formula: fixed light highlights with dark text, readable on white paper and in dark mode */
+.rm{color:#18181b;border-radius:2px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.rm-verb{background:#ffb0a3}.rm-tool{background:#ffc678}.rm-task{background:#fff09a}.rm-impact{background:#a8d3ff}.rm-num{background:#a5e6b0}
+.rm-weak{color:inherit;text-decoration:underline wavy #d92d20;text-underline-offset:3px}
+.rumus-btn.on{border-color:var(--hi);color:var(--hi)}
+.rm-dots{display:flex;gap:2px}
+.rm-dots b{width:4px;height:12px;border-radius:1px}
+.rm-dots b:nth-child(1){background:#f0705d}.rm-dots b:nth-child(2){background:#f59e2c}.rm-dots b:nth-child(3){background:#f2d029}.rm-dots b:nth-child(4){background:#4b9ff2}.rm-dots b:nth-child(5){background:#3fba5c}
+.nav [data-k=rumus]{display:none}
+.rm-key{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:baseline;margin:0 0 16px}
+.rm-key dd{margin:0;font-size:12.5px;color:var(--tx2)}
+.rm-key .rm,.rm-sum .rm,.f label .rm{padding:1px 6px;border-radius:4px;font-size:12px;font-weight:500;white-space:nowrap}
+.rm-sum{display:flex;flex-wrap:wrap;gap:8px 14px;margin-bottom:12px}
+.rm-sum div{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.rm-sum b{font-size:15px;font-variant-numeric:tabular-nums}
+.form .rm-g h3{border-top:0;margin:18px 0 8px;padding:0;color:var(--tx)}
+.rm-c{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px 8px;margin-bottom:8px}
+.rm-t{margin:0;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+.rm-c .f textarea{min-height:72px;margin-top:8px}
+.rm-f{display:flex;align-items:baseline;gap:10px;margin-top:6px}
+.rm-f .hint{flex:1;color:var(--tx2)}
+.rm-n{flex:none;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.rm-out{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+
 /* check */
 .ck-sum{display:flex;gap:8px;align-items:baseline;margin-bottom:8px}
 .ck-sum b{font-size:22px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
@@ -200,5 +224,7 @@ button{cursor:pointer}
   .f input[type=text],.f input[type=email],.f input[type=tel],.f input[type=date],.f select{height:38px}
   .tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
   .tabs button{border:0;background:none;color:var(--tx2);font-weight:500;height:46px}
+  .rumus-btn{display:none}
+  .nav [data-k=rumus]{display:flex}
   .tabs button.on{color:var(--tx);font-weight:650;box-shadow:inset 0 2px 0 var(--ac)}
 }
